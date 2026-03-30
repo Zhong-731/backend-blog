@@ -1,12 +1,12 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from datetime import datetime, timezone
-from typing import Optional, Dict
+from typing import Optional, Dict, List  # 修复：补充 List 导入
 import logging
 
-from core.security import verify_password  # 建议使用 bcrypt/argon2
-from core.exceptions import AuthenticationError, AccountDisabledError
-from schemas.user import User
+from core.security import hash_password, verify_password  # 建议使用 bcrypt/argon2
+from core.exceptions import AuthenticationError, AccountDisabledError, UserAlreadyExistsError
+from models.user import User
 
 
 # 配置日志
@@ -34,24 +34,130 @@ async def login(db: AsyncSession, mobile: str, password: str) -> Optional[Dict]:
   res = await db.execute(query)
   user = res.scalar_one_or_none()
 
-  if not user:
+  if user is None:
     logger.warning(f'登录失败 - 用户不存在：mobile={mobile}')
     raise AuthenticationError("手机号或密码错误")
 
-  if not user.is_active:
+  if user.is_active is False:
     logger.warning(f'登录失败 - 账户已禁用：user_id={user.id}')
     raise AccountDisabledError("账户已被禁用，请联系管理员")
   
-  if not verify_password(password, user.password_hash):
+  if not verify_password(password, str(user.password_hash)):
     logger.warning(f"登录失败 - 密码错误: user_id={user.id}")
     # await _record_login_failure(db, user.id)
     raise AuthenticationError("手机号或密码错误")
 
   # 更新登录信息
   user.last_login = datetime.now(timezone.utc)
+  user.login_count = (user.login_count or 0) + 1
   await db.commit()
   await db.refresh(user)
 
-  return 
+  logger.info(f"登录成功：user_id={user.id}, mobile={mobile}")
 
-# async def register(db: AsyncSession, mobile:str, password: str):
+  return {
+        "id": user.id,
+        "mobile": user.mobile,
+        "username": user.username,
+        "email": user.email,
+        "nickname": user.nickname,
+        "avatar": user.avatar,
+        "is_active": bool(user.is_active),
+        "is_admin": bool(user.is_admin),
+        "role_ids": user.role_ids or [],
+        "last_login": user.last_login if user.last_login else None,
+        "created_at": user.created_at.isoformat() if user.created_at else None
+    }
+
+async def register(
+    db: AsyncSession,
+    mobile: str,
+    password: str,
+    username: Optional[str] = None,
+    email: Optional[str] = None,
+    nickname: Optional[str] = None,
+    role_ids: Optional[List[int]] = None
+) -> Dict:
+  '''
+    用户注册
+
+    Args:
+        db: 数据库会话
+        mobile: 手机号
+        password: 密码（明文）
+        username: 用户名（可选）
+        email: 邮箱（可选）
+        nickname: 昵称（可选）
+        role_ids: 角色 ID 列表（可选，默认普通用户）
+
+    Returns:
+        注册成功返回用户信息字典
+
+    Raises:
+        UserAlreadyExistsError: 手机号已注册
+        PasswordWeakError: 密码强度不足
+        ValidationError: 参数验证失败
+    '''
+  # 检查手机号是否已存在
+  res = await db.execute(
+    select(User).where(User.mobile == mobile)
+  )
+
+  existing_user = res.scalar_one_or_none()
+
+  if existing_user is not None:
+    logger.warning(f'注册失败 - 手机号已注册：{mobile}')
+    raise UserAlreadyExistsError('该手机号已注册')
+  
+  # 检查邮箱是否已存在
+  if email:
+    email_res = await db.execute(
+      select(User).where(User.email == email)
+    )
+    if email_res.scalar_one_or_none:
+      logger.warning(f"注册失败 - 邮箱已注册：{email}")
+      raise UserAlreadyExistsError('该邮箱已注册')
+    
+  if not username:
+    username = f"user_{mobile}"
+  if not nickname:
+    nickname = f"小喵{mobile}"
+
+  password_hash = hash_password(password)
+
+  # 默认角色
+  if role_ids is None:
+    role_ids = [1]
+
+  # 创建用户
+  new_user = User(
+    mobile=mobile,
+    username=username,
+    email=email,
+    password_hash=password_hash,
+    nickname=nickname,
+    is_active=True,
+    is_admin=False,
+    role_ids=role_ids,
+    login_count=0
+  )
+
+  db.add(new_user)
+  await db.commit()
+  await db.refresh(new_user)
+
+  logger.info(f"注册成功：user_id={new_user.id}, mobile={mobile}")
+
+  return {
+    "id": new_user.id,
+    "mobile": new_user.mobile,
+    "username": new_user.username,
+    "email": new_user.email,
+    "nickname": new_user.nickname,
+    "is_active": bool(new_user.is_active),
+    "role_ids": new_user.role_ids or [],
+    "created_at": new_user.created_at.isoformat() if new_user.created_at else None
+  }
+  
+
+# 获取用户基本信息

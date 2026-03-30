@@ -7,32 +7,59 @@
 """
 
 from sqlalchemy import Column, Integer, String, DateTime, Boolean, Text, JSON
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from db.session import Base
 from datetime import datetime, timezone
+from typing import Optional, List
 
-Base = declarative_base()
+class Base(DeclarativeBase):
+    """SQLAlchemy 2.0 基础类"""
+    pass
 
+    
 class User(Base):
     """用户模型"""
     __tablename__ = "users"
+
+    # 主键
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     
-    id = Column(Integer, primary_key=True, index=True)
-    mobile = Column(String(11), unique=True, nullable=False, index=True, comment="手机号")
-    username = Column(String(50), nullable=False, comment="用户名")
-    email = Column(String(100), unique=True, nullable=True, index=True, comment="邮箱")
-    password_hash = Column(String(255), nullable=False, comment="密码哈希")
-    is_active = Column(Boolean, default=True, comment="账户状态")
-    is_admin = Column(Boolean, default=False, comment="是否管理员")
-    avatar = Column(String(255), nullable=True, comment="头像 URL")
-    nickname = Column(String(50), nullable=True, comment="昵称")
-    role_ids = Column(JSON, default=list, comment="角色 ID 列表 [1, 2, 3]")
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), comment="创建时间")
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), comment="更新时间")
-    last_login = Column(DateTime, nullable=True, comment="最后登录时间")
-    login_count = Column(Integer, default=0, comment="登录次数")
+    # 基本信息
+    mobile: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False)
+    username: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    email: Mapped[Optional[str]] = mapped_column(String(100), unique=True, nullable=True)
+    nickname: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    avatar: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     
-    def __repr__(self):
-        return f"<User(id={self.id}, mobile={self.mobile})>"
+    # 密码
+    password_hash: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    
+    # 状态
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    
+    # 登录信息
+    last_login: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    login_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    
+    # 角色关联（假设使用 JSON 存储角色 ID 列表）
+    role_ids: Mapped[Optional[List[int]]] = mapped_column(JSON, nullable=True, default=list)
+    
+    # 时间戳
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, 
+        default=lambda: datetime.now(timezone.utc), 
+        nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, 
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False
+    )
+
+    def __repr__(self) -> str:
+        return f"<User(id={self.id}, mobile={self.mobile}, username={self.username})>"
     
 
 class Role(Base):
