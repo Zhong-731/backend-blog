@@ -16,6 +16,10 @@ class Settings():
     )
 
   # TODO JWT配置
+  jwt_secret_key: str = os.getenv("JWT_SECRET_KEY", "change-me")
+  jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256")
+  access_token_expires_minutes: int = int(os.getenv("ACCESS_TOKEN_MIN", "30"))
+  refresh_token_expires_minutes: int = int(os.getenv("REFRESH_TOKEN_MIN", "10080")) 
 
   # TODO api配置
   api_prefix: str = "/dev-api"
