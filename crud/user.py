@@ -4,8 +4,8 @@ from datetime import datetime, timezone
 from typing import Optional, Dict, List  # 修复：补充 List 导入
 import logging
 
-from core.security import hash_password, verify_password, create_token_pair  # 建议使用 bcrypt/argon2
-from core.exceptions import AuthenticationError, AccountDisabledError, UserAlreadyExistsError
+from core.security import hash_password, verify_password, create_token_pair, verify_token  # 建议使用 bcrypt/argon2
+from core.exceptions import AuthenticationError, AccountDisabledError, UserAlreadyExistsError, UserNotFoundError
 from models.user import User
 
 
@@ -59,26 +59,11 @@ async def login(db: AsyncSession, mobile: str, password: str) -> Optional[Dict]:
   logger.info(f"登录成功：user_id={user.id}, mobile={mobile}")
 
   return {
-        "user": {
-            "id": user.id,
-            "mobile": user.mobile,
-            "username": user.username,
-            "email": user.email,
-            "nickname": user.nickname,
-            "avatar": user.avatar,
-            "is_active": bool(user.is_active),
-            "is_admin": bool(user.is_admin),
-            "role_ids": user.role_ids or [],
-            "last_login": user.last_login if user.last_login else None,
-            "created_at": user.created_at.isoformat() if user.created_at else None
-        },
-        "token": {
-            "access_token": token_pair.access_token,
-            "refresh_token": token_pair.refresh_token,
-            "token_type": token_pair.token_type,
-            "expires_in": token_pair.expires_in
-        }
-    }
+        "access_token": token_pair.access_token,
+        "refresh_token": token_pair.refresh_token,
+        "token_type": token_pair.token_type,
+        "expires_in": token_pair.expires_in
+      }
 
 async def register(
     db: AsyncSession,
@@ -171,4 +156,57 @@ async def register(
   }
   
 
+async def get_current_user(db: AsyncSession, token: str) -> Dict:
+    '''
+    通过 Token 获取当前登录用户基本信息
 
+    Args:
+        db: 数据库会话
+        token: Access Token
+
+    Returns:
+        用户信息字典
+
+    Raises:
+        AuthenticationError: Token 无效或已过期
+        UserNotFoundError: 用户不存在
+        AccountDisabledError: 账户已被禁用
+    '''
+    # 1. 验证 Token
+    token_data = verify_token(token, token_type="access")
+    if token_data is None:
+        logger.warning(f'获取用户信息失败 - Token 无效')
+        raise AuthenticationError("Token 无效或已过期")
+
+    # 2. 从 Token 中获取用户 ID
+    user_id = token_data.user_id
+
+    # 3. 查询用户信息
+    query = select(User).where(User.id == user_id)
+    res = await db.execute(query)
+    user = res.scalar_one_or_none()
+
+    if user is None:
+        logger.warning(f'获取用户信息失败 - 用户不存在：user_id={user_id}')
+        raise UserNotFoundError("用户不存在")
+
+    if user.is_active is False:
+        logger.warning(f'获取用户信息失败 - 账户已禁用：user_id={user_id}')
+        raise AccountDisabledError("账户已被禁用，请联系管理员")
+
+    logger.info(f"获取用户信息成功：user_id={user_id}")
+
+    return {
+        "id": user.id,
+        "mobile": user.mobile,
+        "username": user.username,
+        "email": user.email,
+        "nickname": user.nickname,
+        "avatar": user.avatar,
+        "is_active": bool(user.is_active),
+        "is_admin": bool(user.is_admin),
+        "role_ids": user.role_ids or [],
+        "last_login": user.last_login.isoformat() if user.last_login else None,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
+        "updated_at": user.updated_at.isoformat() if user.updated_at else None
+    }
