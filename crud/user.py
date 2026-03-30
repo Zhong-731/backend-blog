@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import Optional, Dict, List  # 修复：补充 List 导入
 import logging
 
-from core.security import hash_password, verify_password  # 建议使用 bcrypt/argon2
+from core.security import hash_password, verify_password, create_token_pair  # 建议使用 bcrypt/argon2
 from core.exceptions import AuthenticationError, AccountDisabledError, UserAlreadyExistsError
 from models.user import User
 
@@ -53,20 +53,31 @@ async def login(db: AsyncSession, mobile: str, password: str) -> Optional[Dict]:
   await db.commit()
   await db.refresh(user)
 
+  # 生成双Token
+  token_pair = create_token_pair(user_id=user.id, mobile=user.mobile)
+
   logger.info(f"登录成功：user_id={user.id}, mobile={mobile}")
 
   return {
-        "id": user.id,
-        "mobile": user.mobile,
-        "username": user.username,
-        "email": user.email,
-        "nickname": user.nickname,
-        "avatar": user.avatar,
-        "is_active": bool(user.is_active),
-        "is_admin": bool(user.is_admin),
-        "role_ids": user.role_ids or [],
-        "last_login": user.last_login if user.last_login else None,
-        "created_at": user.created_at.isoformat() if user.created_at else None
+        "user": {
+            "id": user.id,
+            "mobile": user.mobile,
+            "username": user.username,
+            "email": user.email,
+            "nickname": user.nickname,
+            "avatar": user.avatar,
+            "is_active": bool(user.is_active),
+            "is_admin": bool(user.is_admin),
+            "role_ids": user.role_ids or [],
+            "last_login": user.last_login if user.last_login else None,
+            "created_at": user.created_at.isoformat() if user.created_at else None
+        },
+        "token": {
+            "access_token": token_pair.access_token,
+            "refresh_token": token_pair.refresh_token,
+            "token_type": token_pair.token_type,
+            "expires_in": token_pair.expires_in
+        }
     }
 
 async def register(
