@@ -30,3 +30,14 @@ def create_app() -> FastAPI:
 app = create_app()
 
 # 兼容 uvicorn 命令行: uvicorn main:app --reload --port 8000
+
+"""
+
+兼容 uvicorn 命令行: uvicorn app.main:app --reload --port 8000
+
+生成初始迁移
+alembic revision --autogenerate -m "Initial migration"
+
+应用迁移
+alembic upgrade head
+"""
