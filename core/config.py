@@ -10,6 +10,10 @@ class Settings():
 
 
   # TODO 数据库配置
+  db_url: str = os.getenv(
+    "DB_URL",
+    f"sqlite+aiosqlite://./database.db"
+    )
 
   # TODO JWT配置
 
