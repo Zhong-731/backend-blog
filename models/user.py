@@ -7,16 +7,12 @@
 """
 
 from sqlalchemy import  Integer, String, DateTime, Boolean, Text, JSON, SmallInteger
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 from db.session import Base
 from datetime import datetime, timezone
 from typing import Optional, List
 
-class Base(DeclarativeBase):
-    """SQLAlchemy 2.0 基础类"""
-    pass
 
-    
 class User(Base):
     """用户模型"""
     __tablename__ = "users"

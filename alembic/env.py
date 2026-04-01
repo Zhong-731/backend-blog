@@ -2,9 +2,8 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 from alembic import context
 
-# 导入你的模型 Base 和所有模型
-from db.session import Base
-from models.user import User, Role, Permission
+# 导入你的模型 Base 和所有模型e
+from models.user import Base, User, Role, Permission
 
 # 导入配置
 from core.config import get_settings

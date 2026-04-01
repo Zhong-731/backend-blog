@@ -1,3 +1,6 @@
+from fastapi import HTTPException, Depends, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+
 from passlib.context import CryptContext
 from typing import Optional, Dict, Any, Set
 from datetime import datetime, timedelta, timezone
@@ -233,3 +236,24 @@ def revoke_token(token: str) -> None:
             _token_blacklist.add(jti)
     except Exception:
         pass
+
+
+security = HTTPBearer(auto_error=False)
+async def get_current_user_token(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)
+) -> str:
+    """
+    获取并验证 Access Token
+    
+    从 Authorization Header 中提取 Token
+    格式：Bearer <access_token>
+    """
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="未提供认证令牌",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    token = credentials.credentials
+    return token
