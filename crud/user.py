@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from datetime import datetime, timezone
-from typing import Optional, Dict, List  # 修复：补充 List 导入
+from typing import Optional, Dict, List 
 import logging
 
 from core.security import hash_password, verify_password, create_token_pair, verify_token  # 建议使用 bcrypt/argon2
@@ -110,7 +110,7 @@ async def register(
     email_res = await db.execute(
       select(User).where(User.email == email)
     )
-    if email_res.scalar_one_or_none:
+    if email_res.scalar_one_or_none():
       logger.warning(f"注册失败 - 邮箱已注册：{email}")
       raise UserAlreadyExistsError('该邮箱已注册')
     
@@ -210,3 +210,48 @@ async def get_current_user(db: AsyncSession, token: str) -> Dict:
         "created_at": user.created_at.isoformat() if user.created_at else None,
         "updated_at": user.updated_at.isoformat() if user.updated_at else None
     }
+
+
+async def update_password(db: AsyncSession,token: str,old_password: str,new_password: str) -> bool:
+  '''
+    修改用户密码
+    Args:
+        db: 数据库会话
+        token: Access Token
+        old_password: 旧密码（明文）
+        new_password: 新密码（明文）
+
+    Raises:
+        AuthenticationError: Token 无效或旧密码错误
+        UserNotFoundError: 用户不存在
+        AccountDisabledError: 账户已被禁用
+  '''
+  token_data = verify_token(token, token_type='access')
+  if token_data is None:
+    logger.warning(f'修改密码失败 - Token 无效')
+    raise AuthenticationError('Token 无效或已过期')
+  
+  user_id = token_data.user_id
+
+  res = await db.execute(select(User).where(User.id == user_id))
+  user = res.scalar_one_or_none()
+
+  if user is None:
+    logger.warning(f'修改密码失败-用户不存在：user_id={user_id}')
+    raise UserNotFoundError('用户不存在')
+  
+  if user.is_active is False:
+    raise AccountDisabledError('账户已被禁用')
+
+  if not verify_password(old_password, str(user.password_hash)):
+    logger.warning(f'修改密码失败-旧密码错误: user_id={user_id}')
+    raise AuthenticationError('旧密码错误')
+  
+  user.password_hash = hash_password(new_password)
+  user.updated_at = datetime.now(timezone.utc) 
+
+  await db.commit()
+  await db.refresh(user)
+
+  return True
+

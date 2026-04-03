@@ -1,14 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import Optional
 
 from core.security import get_current_user_token
 from db.session import get_db
 from crud import user as  user_curd
-from schemas.user import LoginRequest, LoginResponse, RegisterRequest, UserInfoResponse
-from schemas.token import TokenResponse, RefreshTokenRequest
-from core.security import  refresh_access_token, revoke_token
+from schemas.user import LoginRequest, RegisterRequest, UserUpdatePasswordRequest
+from core.security import   revoke_token
 from core.exceptions import AuthenticationError, AccountDisabledError, UserAlreadyExistsError, UserNotFoundError
 
 
@@ -155,6 +153,55 @@ async def get_me(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"获取用户信息失败：{str(e)}"
+        )
+
+
+@router.put("/update_password", summary="用户修改密码", response_model=dict)
+async def update_password(
+    request: UserUpdatePasswordRequest,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+): 
+    """
+    获取当前登录用户的密码
+    
+    需要在 Header 中携带 Authorization: Bearer <access_token>
+    """
+    try:
+        data = await user_curd.update_password(
+            db=db, 
+            token=token, 
+            old_password=request.old_password,
+            new_password=request.new_password
+            )
+
+        return {
+            "code": 200,
+            "message": "修改用户密码成功",
+            "data": data
+        }
+    except UserNotFoundError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    
+    except AccountDisabledError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(e)
+        )
+    
+    except AuthenticationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"修改用户密码失败: {str(e)}"
         )
 
 

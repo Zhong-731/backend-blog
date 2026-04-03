@@ -33,14 +33,6 @@ class UserCreate(BaseModel):
     role_ids: Optional[List[int]] = Field(default=[1], description="角色 ID 列表")
 
 
-class UserUpdate(BaseModel):
-    """用户更新请求"""
-    username: Optional[str] = Field(None, min_length=3, max_length=50, description="用户名")
-    email: Optional[EmailStr] = Field(None, description="邮箱")
-    nickname: Optional[str] = Field(None, min_length=2, max_length=50, description="昵称")
-    avatar: Optional[str] = Field(None, description="头像 URL")
-
-
 class UserInfoResponse(BaseModel):
     """用户基本信息响应"""
     id: int
@@ -56,6 +48,11 @@ class UserInfoResponse(BaseModel):
     created_at: Optional[str]
     updated_at: Optional[str]
 
+class UserUpdatePasswordRequest(BaseModel):
+    "用户修改密码请求"
+    old_password: str = Field(..., min_length=6, description='旧密码')
+    new_password: str = Field(..., min_length=6, description='新密码')
+
 
 class RoleResponse(BaseModel):
     """角色响应"""
@@ -65,6 +62,3 @@ class RoleResponse(BaseModel):
     description: Optional[str]
     state: int
     perm_ids: List[int] = []
-    
-    class Config:
-        orm_mode = True
