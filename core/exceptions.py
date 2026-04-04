@@ -63,6 +63,19 @@ class UserAlreadyExistsError(BaseException):
     def __init__(self, message: str = "该手机号已注册", code: int = 409):
         super().__init__(message=message, code=code)
 
+# ---------- 用户相关异常 ----------
+class RoleAlreadyExistsError(BaseException):
+    "角色已存在异常"
+
+    def __init__(self, message: str = "角色代码已存在", code: int = 409):
+        super().__init__(message=message, code=code)
+
+class RoleNotFoundError(BaseException):
+    "角色不存在异常"
+
+    def __init__(self, message: str = "角色不存在", code: int = 404):
+        super().__init__(message, code)
+
 
 # ---------- 业务相关异常 ----------
 class ValidationError(BaseException):

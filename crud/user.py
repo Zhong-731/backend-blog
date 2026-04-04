@@ -30,8 +30,9 @@ async def login(db: AsyncSession, mobile: str, password: str) -> Optional[Dict]:
         AuthenticationError: 认证失败（手机号或密码错误）
         AccountDisabledError: 账户已被禁用
   '''
-  query = select(User).where(User.mobile == mobile)
-  res = await db.execute(query)
+  res = await db.execute(
+    select(User).where( (User.mobile == mobile) & (User.del_status == 0))
+  )
   user = res.scalar_one_or_none()
 
   if user is None:
@@ -96,7 +97,7 @@ async def register(
     '''
   # 检查手机号是否已存在
   res = await db.execute(
-    select(User).where(User.mobile == mobile)
+    select(User).where( (User.mobile == mobile) & (User.del_status == 0))
   )
 
   existing_user = res.scalar_one_or_none()
@@ -108,7 +109,7 @@ async def register(
   # 检查邮箱是否已存在
   if email:
     email_res = await db.execute(
-      select(User).where(User.email == email)
+      select(User).where((User.email == email) & (User.del_status == 0))
     )
     if email_res.scalar_one_or_none():
       logger.warning(f"注册失败 - 邮箱已注册：{email}")
@@ -135,7 +136,8 @@ async def register(
     is_active=True,
     is_admin=False,
     role_ids=role_ids,
-    login_count=0
+    login_count=0,
+    del_status=0
   )
 
   db.add(new_user)
@@ -182,7 +184,7 @@ async def get_current_user(db: AsyncSession, token: str) -> Dict:
     user_id = token_data.user_id
 
     # 3. 查询用户信息
-    query = select(User).where(User.id == user_id)
+    query = select(User).where((User.id == user_id) & (User.del_status == 0))
     res = await db.execute(query)
     user = res.scalar_one_or_none()
 
@@ -233,7 +235,7 @@ async def update_password(db: AsyncSession,token: str,old_password: str,new_pass
   
   user_id = token_data.user_id
 
-  res = await db.execute(select(User).where(User.id == user_id))
+  res = await db.execute(select(User).where((User.id == user_id) & (User.del_status == 0)))
   user = res.scalar_one_or_none()
 
   if user is None:
@@ -254,4 +256,95 @@ async def update_password(db: AsyncSession,token: str,old_password: str,new_pass
   await db.refresh(user)
 
   return True
+
+async def list_users(
+    db: AsyncSession,
+    token: str,
+    page: int = 1,
+    page_size: int = 10,
+    is_active: Optional[bool] = None,
+    keyword: Optional[str] = None,
+    include_deleted: bool = False
+) -> Dict:
+  '''
+  获取用户列表（分页）
+
+  Args:
+      db: 数据库会话
+      token: Access Token
+      page: 页码（从 1 开始）
+      page_size: 每页数量
+      is_active: 账户状态筛选
+      keyword: 关键词搜索（手机号/用户名/昵称）
+      include_deleted: 是否包含已删除用户（默认 False）
+
+  Returns:
+      {
+        "total": 总数,
+        "page": 当前页码,
+        "page_size": 每页数量,
+        "items": 用户列表
+      }
+
+  Raises:
+      AuthenticationError: Token 无效
+  '''
+  from sqlalchemy import func, or_
+  
+  token_data = verify_token(token, token_type='access')
+  if token_data is None:
+    raise AuthenticationError('Token 无效或已过期')
+  
+  # 构建基础查询
+  query = select(User)
+  
+  # 是否包含已删除用户
+  if not include_deleted:
+    query = query.where(User.del_status == 0)
+  
+  # 账户状态筛选
+  if is_active is not None:
+    query = query.where(User.is_active == is_active)
+  
+  # 关键词搜索
+  if keyword:
+    query = query.where(
+      or_(
+        User.mobile.ilike(f"%{keyword}%"),
+        User.username.ilike(f"%{keyword}%"),
+        User.nickname.ilike(f"%{keyword}%")
+      )
+    )
+  
+  # 获取总数
+  count_query = select(func.count()).select_from(query.subquery())
+  total_result = await db.execute(count_query)
+  total = total_result.scalar()
+  
+  # 分页
+  offset = (page - 1) * page_size
+  query = query.offset(offset).limit(page_size).order_by(User.id.desc())
+  
+  # 执行查询
+  res = await db.execute(query)
+  users = list(res.scalars().all())
+  
+  return {
+    "total": total or 0,
+    "page": page,
+    "page_size": page_size,
+    "items": [
+      {
+        "id": u.id,
+        "mobile": u.mobile,
+        "username": u.username,
+        "nickname": u.nickname,
+        "email": u.email,
+        "is_active": bool(u.is_active),
+        "del_status": u.del_status,
+        "created_at": u.created_at.isoformat() if u.created_at else None
+      }
+      for u in users
+    ]
+  }
 

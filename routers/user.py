@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-
+from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.security import get_current_user_token
@@ -202,6 +202,56 @@ async def update_password(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"修改用户密码失败: {str(e)}"
+        )
+
+@router.get("/list", summary="获取用户列表（管理员）", response_model=dict)
+async def list_users(
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token),
+    page: int = 1,
+    page_size: int = 10,
+    is_active: Optional[bool] = True,
+    keyword: Optional[str] = None,
+    include_deleted: bool = False
+):
+    """
+    获取用户列表（分页）
+    
+    - **page**: 页码（从 1 开始）
+    - **page_size**: 每页数量
+    - **is_active**: 账户状态筛选
+    - **keyword**: 关键词搜索（手机号/用户名/昵称）
+    - **include_deleted**: 是否包含已删除用户（默认 False）
+    
+    后续可能增加管理员权限
+    """
+    try:
+        # TODO: 在此处添加管理员权限验证
+        result = await user_curd.list_users(
+            db=db,
+            token=token,
+            page=page,
+            page_size=page_size,
+            is_active=is_active,
+            keyword=keyword,
+            include_deleted=include_deleted
+        )
+        
+        return {
+            "code": 200,
+            "message": "用户列表获取成功",
+            "data": result
+        }
+    except AuthenticationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(e),
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"获取用户列表失败：{str(e)}"
         )
 
 
