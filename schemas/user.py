@@ -54,6 +54,23 @@ class UserUpdatePasswordRequest(BaseModel):
     new_password: str = Field(..., min_length=6, description='新密码')
 
 
+class RoleCreateRequest(BaseModel):
+    """创建角色请求"""
+    name: str = Field(..., min_length=1, max_length=50, description="角色名称")
+    code: str = Field(..., min_length=1, max_length=50, description="角色代码（唯一标识）")
+    description: Optional[str] = Field(None, max_length=500, description="角色描述")
+    state: int = Field(1, ge=0, le=1, description="角色状态：1-启用，0-禁用")
+    perm_ids: Optional[List[int]] = Field(default=None, description="权限 ID 列表")
+
+
+class RoleUpdateRequest(BaseModel):
+    """更新角色请求"""
+    name: str = Field(..., min_length=1, max_length=50, description="角色名称")
+    code: str = Field(..., min_length=1, max_length=50, description="角色代码 (唯一标识)")
+    description: str = Field(..., max_length=500, description="角色描述")
+    state: int = Field(..., ge=0, le=1, description="角色状态：1-启用，0-禁用")
+
+
 class RoleResponse(BaseModel):
     """角色响应"""
     id: int
@@ -61,4 +78,6 @@ class RoleResponse(BaseModel):
     code: str
     description: Optional[str]
     state: int
-    perm_ids: List[int] = []
+    perm_ids: Optional[List[int]]
+    created_at: Optional[str]
+    updated_at: Optional[str]
