@@ -5,8 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.security import get_current_user_token
 from db.session import get_db
 from crud import user as  user_curd
+from schemas.token import RefreshTokenRequest
 from schemas.user import LoginRequest, RegisterRequest, UserUpdatePasswordRequest
-from core.security import   revoke_token
+from core.security import   revoke_token, refresh_access_token
 from core.exceptions import AuthenticationError, AccountDisabledError, UserAlreadyExistsError, UserNotFoundError
 
 
@@ -254,41 +255,45 @@ async def list_users(
             detail=f"获取用户列表失败：{str(e)}"
         )
 
-
-# @router.post("/token/refresh", summary="刷新 Token", response_model=TokenResponse)
-# async def refresh_token(
-#     request: RefreshTokenRequest,
-#     db: AsyncSession = Depends(get_db)
-# ):
-#     """
-#     使用 Refresh Token 刷新 Access Token
+@router.post("/token/refresh", summary="刷新 Access Token", response_model=dict)
+async def refresh_token(
+    request: RefreshTokenRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    使用 Refresh Token 刷新 Access Token
     
-#     - **refresh_token**: 刷新令牌
+    - **refresh_token**: 刷新令牌
     
-#     Refresh Token 一次性使用，刷新后旧 Token 失效
-#     """
-#     try:
-#         token_pair = refresh_access_token(request.refresh_token)
+    注意：
+    1. Refresh Token 是一次性的，使用后旧 Refresh Token 会失效。
+    2. 返回新的 Access Token 和新的 Refresh Token。
+    """
+    try:
+        # 调用 security 中的刷新逻辑
+        token_pair = refresh_access_token(request.refresh_token)
         
-#         if token_pair is None:
-#             raise HTTPException(
-#                 status_code=status.HTTP_401_UNAUTHORIZED,
-#                 detail="Refresh Token 无效或已过期",
-#                 headers={"WWW-Authenticate": "Bearer"},
-#             )
+        if token_pair is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Refresh Token 无效、已过期或已被重用",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         
-#         return {
-#             "code": 200,
-#             "message": "刷新成功",
-#             "data": {
-#                 "access_token": token_pair.access_token,
-#                 "refresh_token": token_pair.refresh_token,
-#                 "token_type": token_pair.token_type,
-#                 "expires_in": token_pair.expires_in
-#             }
-#         }
-#     except Exception as e:
-#         raise HTTPException(
-#             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-#             detail=f"刷新 Token 失败：{str(e)}"
-#         )
+        return {
+            "code": 200,
+            "message": "刷新成功",
+            "data": {
+                "access_token": token_pair.access_token,
+                "refresh_token": token_pair.refresh_token,
+                "token_type": token_pair.token_type,
+                "expires_in": token_pair.expires_in
+            }
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"刷新 Token 失败：{str(e)}"
+        )
