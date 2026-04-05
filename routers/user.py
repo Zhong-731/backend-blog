@@ -258,7 +258,6 @@ async def list_users(
 @router.post("/token/refresh", summary="刷新 Access Token", response_model=dict)
 async def refresh_token(
     request: RefreshTokenRequest,
-    db: AsyncSession = Depends(get_db)
 ):
     """
     使用 Refresh Token 刷新 Access Token
@@ -297,3 +296,4 @@ async def refresh_token(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"刷新 Token 失败：{str(e)}"
         )
+    

@@ -6,7 +6,7 @@ from core.security import get_current_user_token
 from core.exceptions import AuthenticationError, RoleNotFoundError, RoleAlreadyExistsError
 from db.session import get_db
 from crud import role as role_curd
-from schemas.user import RoleCreateRequest, RoleUpdateRequest
+from schemas.user import RoleCreateRequest, RoleUpdateRequest, RolePermissionAssignRequest
 
 
 router = APIRouter(prefix="/role", tags=["角色管理"])
@@ -332,4 +332,53 @@ async def get_role_detail(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"获取角色详情失败：{str(e)}"
+        )
+    
+@router.put("/{role_id}/assign_permissions", summary="角色分配权限", response_model=dict)
+async def assign_role_permissions(
+    role_id: int,
+    request: RolePermissionAssignRequest,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    """
+    为指定角色分配权限
+    
+    - **role_id**: 角色ID (路径参数)
+    - **perm_ids**: 权限 ID 列表 (请求体)
+
+    后续可能增加管理员权限
+    """
+    try:
+        # 调用 CRUD 层分配权限
+        await role_curd.assign_permissions_to_role(
+            db=db,
+            token=token,
+            role_id=role_id,
+            perm_ids=request.perm_ids
+        )
+        
+        return {
+            "code": 200,
+            "message": "权限分配成功",
+            "data": 'null'
+        }
+
+    except AuthenticationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(e),
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+    
+    except RoleNotFoundError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"分配权限失败：{str(e)}"
         )

@@ -69,6 +69,9 @@ class RoleUpdateRequest(BaseModel):
     description: str = Field(..., max_length=500, description="角色描述")
     state: int = Field(..., ge=0, le=1, description="角色状态：1-启用，0-禁用")
 
+class RolePermissionAssignRequest(BaseModel):
+    """角色分配权限请求"""
+    perm_ids: List[int]
 
 class RoleResponse(BaseModel):
     """角色响应"""

@@ -273,3 +273,49 @@ async def get_role_by_id(
         raise RoleNotFoundError()
     
     return role
+
+async def assign_permissions_to_role(
+    db: AsyncSession,
+    token: str,
+    role_id: int,
+    perm_ids: List[int]
+) -> Role:
+    """
+    为角色分配权限
+
+    参数：
+      db: 数据库会话
+      token: 令牌
+      role_id: 角色 ID
+      perm_ids: 权限 ID 列表
+    
+    返回：
+      更新后的角色对象
+    
+    异常：
+      AuthenticationError: Token 无效或已过期
+      RoleNotFoundError: 角色不存在或已删除
+    """
+    # 1. 验证 Token
+    token_data = verify_token(token=token, token_type='access')
+    if token_data is None:
+        raise AuthenticationError('Token 无效或已过期')
+    
+    # 2. 查询角色
+    res = await db.execute(
+        select(Role).where(Role.id == role_id)
+    )
+    role = res.scalar_one_or_none()
+
+    # 3. 检查是否存在且未删除
+    if role is None or role.del_status == 1:
+        raise RoleNotFoundError()
+    
+    # 4. 更新权限列表
+    # 注意：这里直接覆盖原有的 perm_ids。如果需要增量添加，请先获取原有列表合并
+    role.perm_ids = perm_ids
+    
+    await db.commit()
+    await db.refresh(role)
+    
+    return role
