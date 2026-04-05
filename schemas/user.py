@@ -66,7 +66,6 @@ class RoleCreateRequest(BaseModel):
 class RoleUpdateRequest(BaseModel):
     """更新角色请求"""
     name: str = Field(..., min_length=1, max_length=50, description="角色名称")
-    code: str = Field(..., min_length=1, max_length=50, description="角色代码 (唯一标识)")
     description: str = Field(..., max_length=500, description="角色描述")
     state: int = Field(..., ge=0, le=1, description="角色状态：1-启用，0-禁用")
 

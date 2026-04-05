@@ -107,9 +107,9 @@ async def update_role(
     token: str,
     role_id: int,
     name: str,
-    code: str,
-    description: str,
-    state: int
+    state: int,
+    description: Optional[str],
+    code: Optional[str] = ''
 ) -> Role:
   """
     更新角色
@@ -119,7 +119,7 @@ async def update_role(
       token: 令牌
       role_id: 角色id
       name: 角色名称
-      code: 角色代码
+      code: 角色代码 ( 不可修改 已在路由里移除)
       description: 角色描述
       state: 角色状态
 
@@ -143,20 +143,21 @@ async def update_role(
   if existing_role1 is None or existing_role1.del_status == 1:
     raise RoleNotFoundError()
 
-  # 检查代码是否与其他未删除角色冲突
-  res2 = await db.execute(
-    select(Role).where(
-      Role.code == code and  Role.id != role_id
+  # 检查代码是否与其他未删除角色冲突 (不可修改 角色代码)
+  if code != '':
+    res2 = await db.execute(
+      select(Role).where(
+        Role.code == code and  Role.id != role_id
+      )
     )
-  )
-  existing_role2 = res2.scalar_one_or_none()
+    existing_role2 = res2.scalar_one_or_none()
 
-  if existing_role2 and existing_role2.del_status == 0:
-    raise RoleAlreadyExistsError()
-
+    if existing_role2 and existing_role2.del_status == 0:
+      raise RoleAlreadyExistsError()
+    
 
   existing_role1.name = name
-  existing_role1.code = code
+  # existing_role1.code = code
   existing_role1.description = description
   existing_role1.state = state
 
