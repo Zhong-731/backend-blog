@@ -180,7 +180,7 @@ async def get_role_list(
     keyword: Optional[str] = None
 ):
     """
-    分页获取角色列表
+    分页查询角色列表
     
     - **page**: 页码 (默认 1)
     - **page_size**: 每页数量 (默认 10)
@@ -203,7 +203,6 @@ async def get_role_list(
             items.append({
                 "id": role.id,
                 "name": role.name,
-                "code": role.code,
                 "description": role.description,
                 "state": role.state,
             })
@@ -230,4 +229,107 @@ async def get_role_list(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"获取角色列表失败：{str(e)}"
+        )
+    
+@router.get("/list/enabled", summary="获取启用角色列表", response_model=dict)
+async def get_enabled_roles(
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    """
+    获取所有处于启用状态的角色列表
+    
+    ⚠️ 通常用于前端下拉框选择角色等场景
+    """
+    try:
+        # 复用 list_roles，强制指定 state=1 (启用)
+        # 这里假设不需要分页，或者你可以添加 page/page_size 参数
+        result = await role_curd.list_roles(
+            db=db,
+            token=token,
+            page=1,
+            page_size=100,  # 设置一个较大的默认值，或者在 CRUD 中增加不分页的逻辑
+            state=1,        # 1 表示启用
+            keyword=None
+        )
+        
+        # 序列化角色对象为字典
+        items = []
+        for role in result["items"]:
+            items.append({
+                "id": role.id,
+                "name": role.name,
+            })
+            
+        return {
+            "code": 200,
+            "message": "获取成功",
+            "data": items  # 直接返回数组，或者保留分页结构视前端需求而定
+        }
+
+    except AuthenticationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(e),
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"获取启用角色列表失败：{str(e)}"
+        )
+    
+@router.get("/{role_id}", summary="获取角色详情", response_model=dict)
+async def get_role_detail(
+    role_id: int,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    """
+    获取指定角色的详细信息
+    
+    - **role_id**: 角色ID
+    """
+    try:
+        # 调用 CRUD 层获取角色对象
+        role = await role_curd.get_role_by_id(
+            db=db,
+            token=token,
+            role_id=role_id
+        )
+        
+        # 序列化返回数据
+        return {
+            "code": 200,
+            "message": "获取成功",
+            "data": {
+                "id": role.id,
+                "name": role.name,
+                "code": role.code,
+                "description": role.description,
+                "state": role.state,
+                "perm_ids": role.perm_ids or [],
+                "created_at": role.created_at.isoformat() if role.created_at else None,
+                "updated_at": role.updated_at.isoformat() if hasattr(role, 'updated_at') and role.updated_at else None
+            }
+        }
+
+    except AuthenticationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(e),
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+    
+    except RoleNotFoundError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"获取角色详情失败：{str(e)}"
         )

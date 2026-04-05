@@ -236,3 +236,40 @@ async def list_roles(
     "page_size": page_size,
     "items": roles
   }
+
+async def get_role_by_id(
+    db: AsyncSession,
+    token: str,
+    role_id: int
+) -> Role:
+    """
+    根据 ID 获取角色详情
+
+    参数：
+      db: 数据库会话
+      token: 令牌
+      role_id: 角色 ID
+    
+    返回：
+      角色对象
+    
+    异常：
+      AuthenticationError: Token 无效或已过期
+      RoleNotFoundError: 角色不存在或已删除
+    """
+    # 1. 验证 Token
+    token_data = verify_token(token=token, token_type='access')
+    if token_data is None:
+        raise AuthenticationError('Token 无效或已过期')
+    
+    # 2. 查询角色
+    res = await db.execute(
+        select(Role).where(Role.id == role_id)
+    )
+    role = res.scalar_one_or_none()
+
+    # 3. 检查是否存在且未删除
+    if role is None or role.del_status == 1:
+        raise RoleNotFoundError()
+    
+    return role
