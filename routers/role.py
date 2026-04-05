@@ -1,5 +1,6 @@
 from fastapi import APIRouter, status, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Optional
 
 from core.security import get_current_user_token
 from core.exceptions import AuthenticationError, RoleNotFoundError, RoleAlreadyExistsError
@@ -167,4 +168,66 @@ async def update_role(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"修改角色失败：{str(e)}"
+        )
+  
+@router.get("/list", summary="获取角色列表", response_model=dict)
+async def get_role_list(
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token),
+    page: int = 1,
+    page_size: int = 10,
+    state: Optional[int] = None,
+    keyword: Optional[str] = None
+):
+    """
+    分页获取角色列表
+    
+    - **page**: 页码 (默认 1)
+    - **page_size**: 每页数量 (默认 10)
+    - **state**: 状态筛选 (1-启用, 0-禁用, 不传则全部)
+    - **keyword**: 关键词搜索 (匹配名称或代码)
+    """
+    try:
+        result = await role_curd.list_roles(
+            db=db,
+            token=token,
+            page=page,
+            page_size=page_size,
+            state=state,
+            keyword=keyword
+        )
+        
+        # 序列化角色对象为字典
+        items = []
+        for role in result["items"]:
+            items.append({
+                "id": role.id,
+                "name": role.name,
+                "code": role.code,
+                "description": role.description,
+                "state": role.state,
+            })
+            
+        return {
+            "code": 200,
+            "message": "获取成功",
+            "data": {
+                "total": result["total"],
+                "page": result["page"],
+                "page_size": result["page_size"],
+                "items": items
+            }
+        }
+
+    except AuthenticationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(e),
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"获取角色列表失败：{str(e)}"
         )
