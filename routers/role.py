@@ -71,3 +71,46 @@ async def create_role(
         detail=f"创建角色失败：{str(e)}"
     )
 
+@router.delete('/{role_id}', summary="删除角色", response_model=dict)
+async def delete_role(
+    roie_id: int,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+  """
+    删除指定角色
+    
+    - **role_id**: 角色ID
+    
+    ⚠️ 后续可能增加管理员权限校验
+  """
+  try:
+    result = await role_curd.del_role(db=db, token=token, role_id=roie_id)
+    return {
+        "code": 200,
+        "message": "角色删除成功",
+        "data": {
+          "role_id": result
+        }
+    }
+
+  except AuthenticationError as e:
+    raise HTTPException(
+      status_code=status.HTTP_401_UNAUTHORIZED,
+      detail=str(e),
+      headers={"WWW-Authenticate": "Bearer"}
+    )
+  
+  except RoleNotFoundError as e:
+    raise HTTPException(
+      status_code=status.HTTP_404_NOT_FOUND,
+      detail=str(e),
+    )
+  
+  except Exception as e:
+      raise HTTPException(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        detail=f"删除角色失败：{str(e)}"
+    )
+  
+  
