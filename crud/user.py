@@ -348,3 +348,47 @@ async def list_users(
     ]
   }
 
+async def assign_roles_to_user(
+    db: AsyncSession,
+    token: str,
+    user_id: int,
+    role_ids: List[int]
+) -> User:
+    """
+    为用户分配角色
+
+    参数：
+      db: 数据库会话
+      token: 令牌
+      user_id: 用户 ID
+      role_ids: 角色 ID 列表
+    
+    返回：
+      更新后的用户对象
+    
+    异常：
+      AuthenticationError: Token 无效或已过期
+      UserNotFoundError: 用户不存在
+      RoleNotFoundError: 如果传入的角色 ID 中有不存在的角色 (可选校验)
+    """
+    # 验证 Token (通常只有管理员能执行此操作)
+    token_data = verify_token(token=token, token_type='access')
+    if token_data is None:
+        raise AuthenticationError('Token 无效或已过期')
+    
+    # 查询用户
+    res = await db.execute(
+        select(User).where(User.id == user_id)
+    )
+    user = res.scalar_one_or_none()
+
+    if user is None or user.del_status == 1:
+        raise UserNotFoundError()
+    
+    # 更新角色列表
+    user.role_ids = role_ids
+    
+    await db.commit()
+    await db.refresh(user)
+    
+    return user

@@ -6,7 +6,7 @@ from core.security import get_current_user_token
 from db.session import get_db
 from crud import user as  user_curd
 from schemas.token import RefreshTokenRequest
-from schemas.user import LoginRequest, RegisterRequest, UserUpdatePasswordRequest
+from schemas.user import LoginRequest, RegisterRequest, UserUpdatePasswordRequest, UserRoleAssignRequest
 from core.security import   revoke_token, refresh_access_token
 from core.exceptions import AuthenticationError, AccountDisabledError, UserAlreadyExistsError, UserNotFoundError
 
@@ -296,4 +296,55 @@ async def refresh_token(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"刷新 Token 失败：{str(e)}"
         )
+
+
+@router.put("/{user_id}/roles", summary="用户分配角色", response_model=dict)
+async def assign_user_roles(
+    user_id: int,
+    request: UserRoleAssignRequest,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    """
+    为指定用户分配角色
     
+    - **user_id**: 用户ID (路径参数)
+    - **role_ids**: 角色 ID 列表 (请求体)
+    
+    ⚠️ 注意：此操作会覆盖用户原有的角色列表
+
+    后续可能增加管理员权限
+    """
+    try:
+        # 调用 CRUD 层分配角色
+        await user_curd.assign_roles_to_user(
+            db=db,
+            token=token,
+            user_id=user_id,
+            role_ids=request.role_ids
+        )
+        
+        return {
+            "code": 200,
+            "message": "角色分配成功",
+            "data": 'null'
+        }
+
+    except AuthenticationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(e),
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+    
+    except UserNotFoundError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"分配角色失败：{str(e)}"
+        )

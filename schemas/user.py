@@ -53,6 +53,9 @@ class UserUpdatePasswordRequest(BaseModel):
     old_password: str = Field(..., min_length=6, description='旧密码')
     new_password: str = Field(..., min_length=6, description='新密码')
 
+class UserRoleAssignRequest(BaseModel):
+    """用户分配角色请求"""
+    role_ids: List[int]
 
 class RoleCreateRequest(BaseModel):
     """创建角色请求"""
