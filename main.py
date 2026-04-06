@@ -5,7 +5,7 @@ from core.config import get_settings
 
 from routers.user import router as user_router
 from routers.role import router as role_router
-
+from routers.permission import router as perm_router
 
 settings = get_settings()
 def create_app() -> FastAPI:
@@ -35,6 +35,7 @@ def create_app() -> FastAPI:
   # 注册路由
   app.include_router(user_router, prefix=settings.api_prefix)
   app.include_router(role_router, prefix=settings.api_prefix)
+  app.include_router(perm_router, prefix=settings.api_prefix)
 
   # @app.get("/docs", include_in_schema=False)
   # async def custom_swagger_ui_html():

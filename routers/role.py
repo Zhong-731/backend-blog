@@ -12,7 +12,7 @@ from schemas.user import RoleCreateRequest, RoleUpdateRequest, RolePermissionAss
 router = APIRouter(prefix="/role", tags=["角色管理"])
 
 
-# ==================== 路由接口 ====================
+# ==================== 角色 - 路由接口 ====================
 @router.post("", summary="创建角色", response_model=dict)
 async def create_role(
   request: RoleCreateRequest,

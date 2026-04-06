@@ -14,7 +14,7 @@ from core.exceptions import AuthenticationError, AccountDisabledError, UserAlrea
 router = APIRouter(prefix="/user", tags=["用户管理"])
 
 
-# ==================== 路由接口 ====================
+# ==================== 用户 - 路由接口 ====================
 @router.post("/register", summary="用户注册", response_model=dict)
 async def user_register(
     request: RegisterRequest,

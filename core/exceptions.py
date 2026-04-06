@@ -63,7 +63,7 @@ class UserAlreadyExistsError(BaseException):
     def __init__(self, message: str = "该手机号已注册", code: int = 409):
         super().__init__(message=message, code=code)
 
-# ---------- 用户相关异常 ----------
+# ---------- 角色相关异常 ----------
 class RoleAlreadyExistsError(BaseException):
     "角色已存在异常"
 
@@ -74,6 +74,17 @@ class RoleNotFoundError(BaseException):
     "角色不存在异常"
 
     def __init__(self, message: str = "角色不存在", code: int = 404):
+        super().__init__(message, code)
+
+# ---------- 全选相关异常 ----------
+class PermissionAlreadyExistsError(BaseException):
+    "权限编码已存在异常"
+    def __init__(self, message="权限编码已存在", code: int = 409):
+        super().__init__(message, code)
+
+class PermissionNotFoundError(BaseException):
+    "权限不存在异常"
+    def __init__(self, message="权限不存在", code: int = 404):
         super().__init__(message, code)
 
 
