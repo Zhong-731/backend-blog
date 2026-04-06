@@ -69,3 +69,51 @@ async def add_permission(
   await db.refresh(new_perm)
 
   return new_perm
+
+async def list_permissions(
+    db: AsyncSession,
+    token: str,
+    page: int = 1,
+    page_size: int = 100,
+    type: Optional[int] = None,
+    keyword: Optional[str] = None
+) -> dict:
+    """
+    获取权限列表
+    """
+    token_data = verify_token(token, token_type='access')
+    if token_data is None:
+        raise AuthenticationError('Token 无效或已过期')
+
+    # 基础查询
+    query = select(Permission).where(Permission.del_status == 0)
+    
+    # 筛选
+    if type is not None:
+        query = query.where(Permission.type == type)
+    
+    if keyword:
+        query = query.where(
+            or_(
+                Permission.name.ilike(f"%{keyword}%"),
+                Permission.code.ilike(f"%{keyword}%")
+            )
+        )
+    
+    # 总数
+    count_query = select(func.count()).select_from(query.subquery())
+    total = await db.scalar(count_query)
+    
+    # 分页 & 排序 (按 ID 升序通常有助于保持录入顺序，或者按 pid, id 排序)
+    offset = (page - 1) * page_size
+    query = query.offset(offset).limit(page_size).order_by(Permission.id.asc())
+    
+    res = await db.execute(query)
+    perms = list(res.scalars().all())
+    
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "items": perms
+    }

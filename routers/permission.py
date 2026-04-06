@@ -1,5 +1,6 @@
 from fastapi import APIRouter, status, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Optional
 
 from db.session import get_db
 from core.security import get_current_user_token
@@ -47,3 +48,49 @@ async def create_permission(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"创建失败: {str(e)}")
+    
+@router.get("/list", summary="获取权限列表", response_model=dict)
+async def get_permission_list(
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token),
+    page: int = 1,
+    page_size: int = 100,
+    type: Optional[int] = None,
+    keyword: Optional[str] = None
+):
+    try:
+        result = await perm_curd.list_permissions(
+            db=db,
+            token=token,
+            page=page,
+            page_size=page_size,
+            type=type,
+            keyword=keyword
+        )
+        
+        items = []
+        for p in result["items"]:
+            items.append({
+                "id": p.id,
+                "name": p.name,
+                "code": p.code,
+                "description": p.description,
+                "type": p.type,
+                "pid": p.pid,
+                "enVisible": p.enVisible
+            })
+            
+        return {
+            "code": 200,
+            "message": "获取成功",
+            "data": {
+                "total": result["total"],
+                "page": result["page"],
+                "page_size": result["page_size"],
+                "items": items
+            }
+        }
+    except AuthenticationError as e:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"获取失败: {str(e)}")
