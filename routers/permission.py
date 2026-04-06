@@ -53,6 +53,29 @@ async def create_permission(
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"创建失败: {str(e)}")
 
+@router.put("/{perm_id}", summary="更新权限", response_model=dict)
+async def update_permission(
+    perm_id: int,
+    request: PermissionUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    try:
+        await perm_curd.update_permission(
+            db=db, token=token, perm_id=perm_id, name=request.name,
+            description=request.description, type=request.type,
+            pid=request.pid, enVisible=request.enVisible
+        )
+        return {"code": 200, "message": "权限更新成功", "data": 'null'}
+    except AuthenticationError as e:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+    except PermissionNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except PermissionAlreadyExistsError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
 
 @router.delete("/{perm_id}", summary="删除权限", response_model=dict)
 async def delete_permission(

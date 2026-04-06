@@ -110,6 +110,70 @@ async def del_permission(
     return True
 
 
+async def update_permission(
+    db: AsyncSession,
+    token: str,
+    perm_id: int,
+    name: str,
+    description: Optional[str],
+    type: int,
+    pid: int,
+    enVisible: int
+) -> Permission:
+    """
+    更新权限信息
+    
+    约束：
+    1. 权限必须存在且未删除
+    2. 修改后的 name 在同级 pid 下必须唯一（排除自身）
+    """
+    token_data = verify_token(token=token, token_type='access')
+    if token_data is None:
+        raise AuthenticationError('Token 无效或已过期')
+
+    res = await db.execute(
+        select(Permission).where(
+            (Permission.id == perm_id) & (Permission.del_status == 0)
+        )
+    )
+    perm = res.scalar_one_or_none()
+
+    if not perm:
+        raise PermissionNotFoundError()
+
+    # 校验同级名称唯一性 (排除自身 ID)
+    # 如果名称没变，理论上可以跳过，但为了保险起见通常还是查一下
+    name_query = select(Permission).where(
+        (Permission.name == name) &
+        (Permission.del_status == 0) &
+        (Permission.id != perm_id)  # 关键：排除自己
+    )
+
+    # 处理 pid 为 None 或 0 的情况
+    target_pid = pid if pid != 0 else None
+    
+    if target_pid is None:
+        name_query = name_query.where(
+            or_(Permission.pid.is_(None), Permission.pid == 0)
+        )
+    else:
+        name_query = name_query.where(Permission.pid == target_pid)
+
+    name_res = await db.execute(name_query)
+    if name_res.scalar_one_or_none():
+        raise PermissionAlreadyExistsError(f'同级目录下已存在名为 "{name}" 的权限')
+
+    # 4. 更新字段
+    perm.name = name
+    perm.description = description  # 存储时统一规范，0 存为 NULL 或者保持 0 视你的模型默认值而定，这里跟随输入
+    perm.enVisible = enVisible
+
+    # 5. 提交事务
+    await db.commit()
+    await db.refresh(perm)
+
+    return perm
+
 async def list_permissions(
     db: AsyncSession,
     token: str,
