@@ -70,6 +70,37 @@ async def add_permission(
 
   return new_perm
 
+async def del_permission(
+    db:AsyncSession,
+    token: str,
+    perm_id: int 
+) -> bool:
+    """
+    删除权限（软删除）
+    注意：删除建议检查是否有角色正在使用该权限，或者递归删除子权限（角色的主表）
+    """
+    token_data = verify_token(token=token, token_type='access')
+    if token_data is None:
+        raise AuthenticationError('Token 无效或已过期')
+    
+    res = await db.execute(
+       select(Permission).where(
+          (Permission.id == perm_id) & (Permission.del_status == 0))
+    )
+
+    existing_perm = res.scalar_one_or_none()
+
+    if existing_perm is None:
+       raise PermissionNotFoundError()
+
+    # 软删除
+    existing_perm.del_status = 1
+
+    await db.commit()
+
+    return True
+
+
 async def list_permissions(
     db: AsyncSession,
     token: str,
