@@ -117,3 +117,23 @@ async def list_permissions(
         "page_size": page_size,
         "items": perms
     }
+
+async def get_permission_by_id(
+    db: AsyncSession,
+    token: str,
+    perm_id: int
+) -> Permission:
+    """
+    获取权限详情
+    """
+    token_data = verify_token(token=token, token_type='access')
+    if token_data is None:
+        raise AuthenticationError('Token 无效或已过期')
+    
+    res = await db.execute(select(Permission).where(Permission.id == perm_id))
+    perm = res.scalar_one_or_none()
+
+    if perm is None or perm.del_status == 1:
+        raise PermissionNotFoundError()
+    
+    return perm

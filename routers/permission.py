@@ -17,6 +17,10 @@ async def create_permission(
     db: AsyncSession = Depends(get_db),
     token: str = Depends(get_current_user_token)
 ):
+    """
+    创建权限
+
+    """
     try:
         result = await perm_curd.add_permission(
             db=db,
@@ -58,6 +62,13 @@ async def get_permission_list(
     type: Optional[int] = None,
     keyword: Optional[str] = None
 ):
+    """
+    分页获取权限列表
+    - **page**: 页码(从1开始)
+    - **page_size**: 每页数量
+    - **type**: 权限类型（默认为空）  
+    - **keyword**: 关键词搜索（默认为空）
+    """
     try:
         result = await perm_curd.list_permissions(
             db=db,
@@ -92,5 +103,39 @@ async def get_permission_list(
         }
     except AuthenticationError as e:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"获取失败: {str(e)}")
+    
+
+@router.get('/{perm_id}', summary="获取权限详情", response_model=dict)
+async def get_permission_detail(
+    perm_id: int,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    try:
+        perm = await perm_curd.get_permission_by_id(
+            db=db,
+            token=token,
+            perm_id=perm_id
+        )
+
+        return {
+            "code": 200,
+            "message": "获取成功",
+            "data": {
+                "id": perm.id,
+                "name": perm.name,
+                "code": perm.code,
+                "description": perm.description,
+                "type": perm.type,
+                "pid": perm.pid,
+                "enVisible": perm.enVisible,
+            }
+        }
+    except AuthenticationError as e:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+    except PermissionNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"获取失败: {str(e)}")
