@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 
 from core.security import get_current_user_token
-from core.exceptions import AuthenticationError, RoleNotFoundError, RoleAlreadyExistsError
+from core.exceptions import AuthenticationError, RoleNotFoundError, RoleAlreadyExistsError, RoleInUseError
 from db.session import get_db
 from crud import role as role_curd
 from schemas.user import RoleCreateRequest, RoleUpdateRequest, RolePermissionAssignRequest
@@ -104,6 +104,12 @@ async def delete_role(
     raise HTTPException(
       status_code=status.HTTP_404_NOT_FOUND,
       detail=str(e),
+    )
+  
+  except RoleInUseError as e:
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail=str(e)
     )
   
   except Exception as e:

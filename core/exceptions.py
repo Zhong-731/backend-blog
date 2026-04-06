@@ -76,7 +76,13 @@ class RoleNotFoundError(BaseException):
     def __init__(self, message: str = "角色不存在", code: int = 404):
         super().__init__(message, code)
 
-# ---------- 全选相关异常 ----------
+class RoleInUseError(BaseException):
+    "角色被引用不可删除异常"
+    def __init__(self, message="角色已被用户引用，无法删除", code: int = 400):
+        super().__init__(message, code)
+
+
+# ---------- 权限相关异常 ----------
 class PermissionAlreadyExistsError(BaseException):
     "权限编码已存在异常"
     def __init__(self, message="权限编码已存在", code: int = 409):
@@ -85,6 +91,11 @@ class PermissionAlreadyExistsError(BaseException):
 class PermissionNotFoundError(BaseException):
     "权限不存在异常"
     def __init__(self, message="权限不存在", code: int = 404):
+        super().__init__(message, code)
+
+class PermissionInUseError(BaseException):
+    "权限被引用不可删除异常"
+    def __init__(self, message="权限已被角色引用，无法删除", code: int = 400):
         super().__init__(message, code)
 
 

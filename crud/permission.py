@@ -1,10 +1,10 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_
-from typing import Optional, List, Dict
+from typing import Optional
 
-from core.exceptions import AuthenticationError, PermissionAlreadyExistsError, PermissionNotFoundError # 复用现有异常，或新建 PermissionNotFoundError
+from core.exceptions import AuthenticationError, PermissionAlreadyExistsError, PermissionNotFoundError, PermissionInUseError
 from core.security import verify_token
-from models.user import Permission
+from models.user import Permission, Role
 
 async def add_permission(
     db: AsyncSession,
@@ -77,7 +77,7 @@ async def del_permission(
 ) -> bool:
     """
     删除权限（软删除）
-    注意：删除建议检查是否有角色正在使用该权限，或者递归删除子权限（角色的主表）
+    约束：如果有任何角色正在使用该权限，则禁止删除
     """
     token_data = verify_token(token=token, token_type='access')
     if token_data is None:
@@ -92,6 +92,15 @@ async def del_permission(
 
     if existing_perm is None:
        raise PermissionNotFoundError()
+
+    # 【核心逻辑】 No Action
+    roles_res = await db.execute(
+       select(Role).where(Role.del_status == 0)
+    )
+
+    for role in roles_res.scalars().all():
+       if role.perm_ids and perm_id in role.perm_ids:
+          raise PermissionInUseError()
 
     # 软删除
     existing_perm.del_status = 1

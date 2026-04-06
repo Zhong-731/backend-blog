@@ -2,9 +2,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from typing import Optional, List
 
-from core.exceptions import RoleAlreadyExistsError, AuthenticationError, RoleNotFoundError
+from core.exceptions import RoleAlreadyExistsError, AuthenticationError, RoleNotFoundError, RoleInUseError
 from core.security import verify_token
-from models.user import Role
+from models.user import Role, User
 
 # ---------- 角色 CRUD ----------
 async def add_role(
@@ -69,19 +69,23 @@ async def del_role(
     role_id: int
 ) -> int:
   """
-    删除角色
+    删除角色（软删除）
 
     参数：
       db: 数据库会话
       token: 令牌
       role_id: 角色id
     
-    return:
+    约束：
+      如果有任何用户正在使用该角色，则禁止删除
+
+    返回:
       role_id
     
-    error:
+    错误:
       AuthenticationError('Token 无效或已过期')
       RoleNotFoundError()
+      RoleInUseError()
   """
   token_data = verify_token(token=token, token_type='access')
   if token_data is None:
@@ -96,6 +100,15 @@ async def del_role(
   if existing_role is None or existing_role.del_status == 1:
     raise RoleNotFoundError()
   
+  # 外键约束 - No Action
+  users_res = await db.execute(
+     select(User).where(User.del_status == 0)
+  )
+
+  for user in users_res.scalars().all():
+     if user.role_ids and role_id in user.role_ids:
+        raise RoleInUseError()
+
   # 软删除
   existing_role.del_status = 1
   await db.commit() 

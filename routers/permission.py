@@ -4,7 +4,7 @@ from typing import Optional
 
 from db.session import get_db
 from core.security import get_current_user_token
-from core.exceptions import AuthenticationError,PermissionAlreadyExistsError, PermissionNotFoundError
+from core.exceptions import AuthenticationError,PermissionAlreadyExistsError, PermissionNotFoundError, PermissionInUseError
 from crud import permission as perm_curd
 from schemas.user import PermissionCreateRequest, PermissionUpdateRequest
 
@@ -135,6 +135,8 @@ async def get_permission_list(
         }
     except AuthenticationError as e:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+    except PermissionInUseError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"获取失败: {str(e)}")
     
