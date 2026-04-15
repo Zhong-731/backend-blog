@@ -4,6 +4,7 @@ from alembic import context
 
 # 导入你的模型 Base 和所有模型e
 from models.user import Base, User, Role, Permission
+from models.article import Article
 
 # 导入配置
 from core.config import get_settings
