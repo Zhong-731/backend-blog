@@ -37,15 +37,6 @@ def create_app() -> FastAPI:
   app.include_router(role_router, prefix=settings.api_prefix)
   app.include_router(perm_router, prefix=settings.api_prefix)
 
-  # @app.get("/docs", include_in_schema=False)
-  # async def custom_swagger_ui_html():
-  #   return get_swagger_ui_html(
-  #       openapi_url="/openapi.json",
-  #       title="API Documentation",
-  #       swagger_js_url="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js",
-  #       swagger_css_url="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css",
-  #   )
-
   @app.get('/health')
   async def health() -> dict:
     return { "message": "success", "status" : "ok", "code": "200"}
