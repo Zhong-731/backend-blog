@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, List
 
@@ -44,3 +44,64 @@ async def create_article_api(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         detail=f"文章创建失败：{str(e)}"
     )
+
+
+@router.get("/", response_model=dict, summary="分页获取文章列表")
+async def list_article_api(
+    page: int = Query(1, ge=1, description="页码，从1开始"),
+    page_size: int = Query(10, ge=1, le=100, description="每页数量，最大100"),
+    is_published: Optional[bool] = Query(True, description="筛选发布状态：True-已发布, False-草稿, None-全部"),
+    keyword: Optional[str] = Query(None, description="搜索关键词（标题或者内容）"),
+    author_id: Optional[int] = Query(None, description="筛选特定作者的文章ID"),
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    """
+    分页获取文章列表
+    - 需要登录
+    - 支持按发布状态、关键词、作者筛选
+    """
+    try:
+        result = await article_crud.list_articles(
+            db=db,
+            token=token,
+            page=page,
+            page_size=page_size,
+            is_published=is_published,
+            keyword=keyword,
+            author_id=author_id
+        )
+
+        # 格式化返回数据，将ORM对象转换为字典
+        items_data = []
+        for item in result["items"]:
+            article = item["article"]
+            author_nickname = item["author_nickname"] # 获取连表查出的昵称
+            items_data.append({
+                "id": article.id,
+                "title": article.title,
+                "summary": article.summary,
+                "images": article.images,
+                "is_published": article.is_published,
+                "author_id": article.author_id,
+                "author_nickname": author_nickname,
+                "create_at": article.created_at.isoformat() if article.created_at else None
+            })
+        
+        return {
+            "code": 200,
+            "message": "获取文章列表成功",
+            "data": {
+                "total": result["total"],
+                "page": result["page"],
+                "page_size": result["page_size"],
+                "items": items_data
+            }
+        }
+    except AuthenticationError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"获取文章列表失败：{str(e)}"
+        )

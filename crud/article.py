@@ -214,7 +214,8 @@ async def list_articles(
     if token_data is None:
        raise AuthenticationError("Token 无效或已过期")
     
-    query = select(Article).where(Article.del_status == 0)
+    query = select(Article, User.nickname).join(User, Article.author_id==User.id).where(Article.del_status == 0)
+
 
     # 筛选发布状态
     if is_published is not None:
@@ -233,7 +234,9 @@ async def list_articles(
           )
       )
         
-    count_query = select(func.count()).select_from(query.subquery())
+    count_subquery = query.with_only_columns(Article.id).order_by(None).subquery()
+    count_query = select(func.count()).select_from(count_subquery)
+    
     total_res = await db.execute(count_query)
     total = total_res.scalar() or 0
 
@@ -241,13 +244,21 @@ async def list_articles(
     query = query.order_by(desc(Article.created_at)).offset(offset).limit(page_size)
 
     res = await db.execute(query)
-    articles = res.scalars().all()
+    results = res.all()
+    
+    # 6. 格式化返回数据
+    items = []
+    for article, nickname in results:
+        items.append({
+            "article": article,
+            "author_nickname": nickname
+        })
 
     return {
        "total": total,
        "page": page,
        "page_size": page_size,
-       "items": articles
+       "items": items
     }
 
 async def get_article_by_id(
