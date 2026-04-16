@@ -4,7 +4,7 @@ from typing import Optional, List
 
 from db.session import get_db
 from core.security import get_current_user_token
-from core.exceptions import AuthenticationError
+from core.exceptions import AuthenticationError, NotFoundError
 from crud import article as article_crud
 from schemas.article import ArticleCreate
 
@@ -105,3 +105,51 @@ async def list_article_api(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"获取文章列表失败：{str(e)}"
         )
+    
+@router.get('/{article_id}', response_model=dict, summary="获取文章详情")
+async def get_article_detail_api(
+    article_id: int,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    """
+    根据 ID 获取文章详情
+    """
+    try:
+        result = await article_crud.get_article_by_id(
+            db=db,
+            token=token,
+            article_id=article_id
+        )
+
+        article = result["article"]
+        author_nickname = result["author_nickname"]
+        author_avatar = result["author_avatar"]
+
+        return {
+            "code": 200,
+            "message": "获取文章详情成功",
+            "data": {
+                "id": article.id,
+                "title": article.title,
+                "content": article.content,
+                "summary": article.summary,
+                "images": article.images,
+                "is_published": article.is_published,
+                "author_id": article.author_id,
+                "author_nickname": author_nickname,
+                "author_avatar": author_avatar, 
+                "created_at": article.created_at.isoformat() if article.created_at else None,
+                "updated_at": article.updated_at.isoformat() if article.updated_at else None
+            }
+        }
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except AuthenticationError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"获取文章详情失败：{str(e)}"
+        )
+    

@@ -248,7 +248,7 @@ async def list_articles(
     
     # 6. 格式化返回数据
     items = []
-    for article, nickname in results:
+    for article, nickname in results: # 元组
         items.append({
             "article": article,
             "author_nickname": nickname
@@ -265,7 +265,7 @@ async def get_article_by_id(
     db: AsyncSession,
     token: str,
     article_id: int
-) -> Article:
+) -> Dict:
     """
     根据 ID 获取文章详情
 
@@ -288,14 +288,28 @@ async def get_article_by_id(
 
     # 2. 查询文章 (排除软删除)
     res = await db.execute(
-        select(Article).where(
+        select(
+            Article, 
+            User.nickname.label("author_nickname"),
+            User.avatar.label("author_avatar")
+        ).join(
+            User, Article.author_id == User.id
+        ).where(
             Article.id == article_id,
             Article.del_status == 0
         )
     )
-    article = res.scalar_one_or_none()
+    #使用 first() 获取元组 (Article, nickname, avatar)
+    row = res.first()
 
-    if not article:
+    if not row:
         raise NotFoundError("文章不存在")
-    
-    return article
+
+    article, author_nickname, author_avatar = row
+
+
+    return {
+        "article": article,
+        "author_nickname": author_nickname,
+        "author_avatar": author_avatar
+    }
