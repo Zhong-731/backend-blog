@@ -13,5 +13,13 @@ class ArticleCreate(ArticleBase):
     "文章创建模型"
     pass
 
+class ArticleUpdate(BaseModel):
+    "文章更新模型"
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    content: Optional[str] = None
+    summary: Optional[str] = None
+    images: Optional[List[str]] = None
+    is_published: Optional[bool] = None
+
 
 

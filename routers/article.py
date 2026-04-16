@@ -6,7 +6,7 @@ from db.session import get_db
 from core.security import get_current_user_token
 from core.exceptions import AuthenticationError, NotFoundError, PermissionDeniedError
 from crud import article as article_crud
-from schemas.article import ArticleCreate
+from schemas.article import ArticleCreate, ArticleUpdate
 
 router = APIRouter(prefix="/articles", tags=["文章管理"])
 # ==================== 文章 - 路由接口 ====================
@@ -68,6 +68,48 @@ async def delete_article_api(
             "data": None
         }
     
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except PermissionDeniedError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except AuthenticationError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"文章删除失败：{str(e)}"
+        )
+
+@router.put("/{article_id}", response_model=dict, summary="更新文章")
+async def update_article_api(
+    article_id: int,
+    article_in: ArticleUpdate,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    """
+    更新文章
+    - 需要登录
+    - 仅限作者本人修改
+    """
+    try:
+        await article_crud.update_article(
+            db=db,
+            token=token,
+            article_id=article_id,
+            title=article_in.title,
+            content=article_in.content,
+            summary=article_in.summary,
+            images=article_in.images,
+            is_published=article_in.is_published
+        )
+
+        return {
+            "code": 200,
+            "message": "更新文章成功",
+            "data": None
+        }   
+
     except NotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except PermissionDeniedError as e:

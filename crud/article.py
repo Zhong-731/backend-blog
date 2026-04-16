@@ -162,7 +162,6 @@ async def update_article(
     if article.author_id != current_user_id:
         raise PermissionDeniedError("无权修改此文章")
 
-    # 4. 更新字段 (只更新传入的非 None 值)
     if title is not None:
         article.title = title
     if content is not None:
