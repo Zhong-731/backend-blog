@@ -4,7 +4,7 @@ from typing import Optional, List
 
 from db.session import get_db
 from core.security import get_current_user_token
-from core.exceptions import AuthenticationError, NotFoundError
+from core.exceptions import AuthenticationError, NotFoundError, PermissionDeniedError
 from crud import article as article_crud
 from schemas.article import ArticleCreate
 
@@ -45,12 +45,47 @@ async def create_article_api(
         detail=f"文章创建失败：{str(e)}"
     )
 
+@router.delete("/{article_id}", response_model=dict, summary="删除文章")
+async def delete_article_api(
+    article_id: int,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    """
+    软删除文章
+    - 仅限作者本人删除
+    """
+    try:
+        await article_crud.delete_article(
+            db=db,
+            token=token,
+            article_id=article_id
+        )
+
+        return {
+            "code": 200,
+            "message": "文章删除成功",
+            "data": None
+        }
+    
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except PermissionDeniedError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except AuthenticationError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"文章删除失败：{str(e)}"
+        )
+
 
 @router.get("/", response_model=dict, summary="分页获取文章列表")
 async def list_article_api(
     page: int = Query(1, ge=1, description="页码，从1开始"),
     page_size: int = Query(10, ge=1, le=100, description="每页数量，最大100"),
-    is_published: Optional[bool] = Query(True, description="筛选发布状态：True-已发布, False-草稿, None-全部"),
+    is_published: Optional[bool] = Query(None, description="筛选发布状态：True-已发布, False-草稿, None-全部"),
     keyword: Optional[str] = Query(None, description="搜索关键词（标题或者内容）"),
     author_id: Optional[int] = Query(None, description="筛选特定作者的文章ID"),
     db: AsyncSession = Depends(get_db),

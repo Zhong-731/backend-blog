@@ -186,7 +186,7 @@ async def list_articles(
     token: str,
     page: int = 1,
     page_size: int = 10,
-    is_published: Optional[bool] = True,
+    is_published: Optional[bool] = None,
     keyword: Optional[str] = None,
     author_id: Optional[int] = None # 这个是为了获取自己的文章
 ) -> Dict:
