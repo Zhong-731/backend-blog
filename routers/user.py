@@ -27,6 +27,7 @@ async def user_register(
     - **username**: 用户名（可选）
     - **email**: 邮箱（可选）
     - **nickname**: 昵称（可选）
+    - **avatar**: 头像（可选）
     """
     try:
         result = await user_curd.register(
@@ -35,7 +36,8 @@ async def user_register(
             password=request.password,
             username=request.username,
             email=request.email,
-            nickname=request.nickname
+            nickname=request.nickname,
+            avatar=request.avatar
         )
         
         return {

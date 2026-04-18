@@ -18,6 +18,7 @@ class RegisterRequest(BaseModel):
     username: Optional[str] = Field(None, max_length=50, description="用户名")
     email: Optional[EmailStr] = Field(None, description="邮箱")
     nickname: Optional[str] = Field(None, max_length=50, description="昵称")
+    avatar: Optional[str] = Field(None, max_length=255, description="头像URL")
 
 class LoginResponse(BaseModel):
     """登录响应"""

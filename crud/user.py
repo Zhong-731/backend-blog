@@ -6,7 +6,7 @@ import logging
 
 from core.security import hash_password, verify_password, create_token_pair, verify_token  # 建议使用 bcrypt/argon2
 from core.exceptions import AuthenticationError, AccountDisabledError, UserAlreadyExistsError, UserNotFoundError
-from models.user import User
+from models.user import User, Role, Permission
 
 
 # 配置日志
@@ -73,6 +73,7 @@ async def register(
     username: Optional[str] = None,
     email: Optional[str] = None,
     nickname: Optional[str] = None,
+    avatar: Optional[str] = None, 
     role_ids: Optional[List[int]] = None
 ) -> Dict:
   '''
@@ -85,6 +86,7 @@ async def register(
         username: 用户名（可选）
         email: 邮箱（可选）
         nickname: 昵称（可选）
+        avatar: 头像（可选）
         role_ids: 角色 ID 列表（可选，默认普通用户）
 
     Returns:
@@ -122,9 +124,9 @@ async def register(
 
   password_hash = hash_password(password)
 
-  # 默认角色
+  # 默认角色 （无角色）
   if role_ids is None:
-    role_ids = [1]
+    role_ids = [] 
 
   # 创建用户
   new_user = User(
@@ -133,6 +135,7 @@ async def register(
     email=email,
     password_hash=password_hash,
     nickname=nickname,
+    avatar=avatar,
     is_active=True,
     is_admin=False,
     role_ids=role_ids,
@@ -196,7 +199,33 @@ async def get_current_user(db: AsyncSession, token: str) -> Dict:
         logger.warning(f'获取用户信息失败 - 账户已禁用：user_id={user_id}')
         raise AccountDisabledError("账户已被禁用，请联系管理员")
 
-    logger.info(f"获取用户信息成功：user_id={user_id}")
+    role_ids = user.role_ids or []
+
+    # 查询角色的权限id
+    if not role_ids:
+       perm_ids = []
+    else:
+      role_query = select(Role.perm_ids).where(Role.id.in_(role_ids))
+      role_res = await db.execute(role_query)
+            
+      perm_ids = []
+      for row in role_res.scalars():
+        if row:
+            perm_ids.extend(row)
+    
+    if not perm_ids:
+      menus = []
+      points = []
+    else:
+      perm_query = select(Permission).where(Permission.id.in_(perm_ids))
+      perm_res = await db.execute(perm_query)
+      perms = perm_res.scalars().all()
+      
+      menus = [p.name for p in perms if p.type == 1] # 页面路由权限
+      points = [p.name for p in perms if p.type == 2] # 按钮权限点
+
+    
+
 
     return {
         "id": user.id,
@@ -208,6 +237,10 @@ async def get_current_user(db: AsyncSession, token: str) -> Dict:
         "is_active": bool(user.is_active),
         "is_admin": bool(user.is_admin),
         "role_ids": user.role_ids or [],
+        "roles": {
+          "menus": menus,
+          "points": points
+        },
         "last_login": user.last_login.isoformat() if user.last_login else None,
         "created_at": user.created_at.isoformat() if user.created_at else None,
         "updated_at": user.updated_at.isoformat() if user.updated_at else None
@@ -340,6 +373,7 @@ async def list_users(
         "username": u.username,
         "nickname": u.nickname,
         "email": u.email,
+        "avatar": u.avatar,
         "is_active": bool(u.is_active),
         "del_status": u.del_status,
         "created_at": u.created_at.isoformat() if u.created_at else None

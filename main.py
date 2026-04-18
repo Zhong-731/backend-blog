@@ -9,6 +9,17 @@ from routers.permission import router as perm_router
 from routers.article import router as article_router
 
 settings = get_settings()
+
+# --- 可选：添加简单的请求日志/限流中间件 ---
+# class ProcessTimeMiddleware(BaseHTTPMiddleware):
+#     async def dispatch(self, request: Request, call_next):
+#         start_time = time.time()
+#         response = await call_next(request)
+#         process_time = time.time() - start_time
+#         response.headers["X-Process-Time"] = str(process_time)
+#         return response
+
+
 def create_app() -> FastAPI:
   app = FastAPI(
     title=settings.app_name,
@@ -17,14 +28,12 @@ def create_app() -> FastAPI:
     swagger_ui_init_oauth=None
   )
 
-  # 自定义 Swagger UI 配置，使用国内 CDN
-  # app.swagger_ui_config = {
-  #     "swagger_ui_parameters": {
-  #         "syntaxHighlight": False
-  #     }
-  # }
+
   
   # 中间件
+  # 添加处理时间中间件
+  # app.add_middleware(ProcessTimeMiddleware)
+
   app.add_middleware(
     CORSMiddleware,
     allow_origins = settings.cors_origins,
@@ -34,10 +43,10 @@ def create_app() -> FastAPI:
   )
 
   # 注册路由
-  app.include_router(user_router, prefix=settings.api_prefix)
-  app.include_router(role_router, prefix=settings.api_prefix)
-  app.include_router(perm_router, prefix=settings.api_prefix)
-  app.include_router(article_router, prefix=settings.api_prefix)
+  app.include_router(user_router)
+  app.include_router(role_router)
+  app.include_router(perm_router)
+  app.include_router(article_router)
 
   @app.get('/health')
   async def health() -> dict:
