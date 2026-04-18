@@ -16,7 +16,7 @@ class RegisterRequest(BaseModel):
     mobile: str = Field(..., min_length=11, max_length=11, description="手机号")
     password: str = Field(..., min_length=6, description="密码")
     username: Optional[str] = Field(None, max_length=50, description="用户名")
-    email: Optional[EmailStr] = Field(None, description="邮箱")
+    email: Optional[str] = Field(None, description="邮箱")
     nickname: Optional[str] = Field(None, max_length=50, description="昵称")
     avatar: Optional[str] = Field(None, max_length=255, description="头像URL")
 

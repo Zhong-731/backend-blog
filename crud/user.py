@@ -155,6 +155,7 @@ async def register(
     "username": new_user.username,
     "email": new_user.email,
     "nickname": new_user.nickname,
+    "avatar": new_user.avatar,
     "is_active": bool(new_user.is_active),
     "role_ids": new_user.role_ids or [],
     "created_at": new_user.created_at.isoformat() if new_user.created_at else None
