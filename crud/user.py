@@ -248,7 +248,55 @@ async def get_current_user(db: AsyncSession, token: str) -> Dict:
     }
 
 
-async def update_password(db: AsyncSession,token: str,old_password: str,new_password: str) -> bool:
+async def update_user(
+    db: AsyncSession,
+    token: str,
+    user_id: int,
+    username: str,
+    nickname: str,
+    email: Optional[str] = None,
+    avatar: Optional[str] = None  
+) -> User:
+  '''
+  更新用户详情
+
+  Args:
+      db: 数据库会话
+      token: Access Token
+
+  Returns:
+
+  Raises:
+      AuthenticationError: Token 无效
+  '''
+  token_data = verify_token(token, token_type='access')
+  if token_data is None:
+    logger.warning(f'修改密码失败 - Token 无效')
+    raise AuthenticationError('Token 无效或已过期')
+
+  res = await db.execute(
+     select(User).where(
+        (User.id == user_id) &
+        (User.del_status == 0)
+      )
+    )
+  user = res.scalar_one_or_none()
+  if user is None:
+     raise UserNotFoundError()
+  
+  user.username = username
+  user.nickname = nickname
+  user.email = email
+  user.avatar = avatar
+
+  await db.commit()
+  await db.refresh(user)
+
+  return user
+
+
+
+async def update_password(db: AsyncSession, token: str,old_password: str,new_password: str) -> bool:
   '''
     修改用户密码
     Args:

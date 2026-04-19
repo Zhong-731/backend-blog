@@ -6,7 +6,7 @@ from core.security import get_current_user_token
 from db.session import get_db
 from crud import user as  user_curd
 from schemas.token import RefreshTokenRequest
-from schemas.user import LoginRequest, RegisterRequest, UserUpdatePasswordRequest, UserRoleAssignRequest
+from schemas.user import LoginRequest, RegisterRequest, UserUpdatePasswordRequest, UserRoleAssignRequest, UserUpateRequest
 from core.security import   revoke_token, refresh_access_token
 from core.exceptions import AuthenticationError, AccountDisabledError, UserAlreadyExistsError, UserNotFoundError
 
@@ -158,6 +158,57 @@ async def get_me(
             detail=f"获取用户信息失败：{str(e)}"
         )
 
+
+@router.put("/{user_id}", summary="更新用户", response_model=dict)
+async def update_user(
+    user_id: int,
+    request: UserUpateRequest,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    """
+    更新用户
+
+    - **user_id**: 用户ID (路径参数)
+
+    - **username**: 用户名（必填）
+    - **nickname**: 昵称（必填）
+    - **email**: 邮箱（可选）
+    - **avatar**: 头像（可选）
+
+    需要在 Header 中携带 Authorization: Bearer <access_token>
+
+    """
+    try:
+        await user_curd.update_user(
+            db=db,
+            token=token,
+            user_id=user_id,
+            username=request.username,
+            nickname=request.nickname,
+            email=request.email,
+            avatar=request.avatar
+        )
+        return {
+            "code": 200,
+            "message": "更新用户成功",
+            "data": None
+        }
+    except AuthenticationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    except UserNotFoundError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"更新用户失败: {str(e)}"
+        )
 
 @router.put("/update_password", summary="用户修改密码", response_model=dict)
 async def update_password(

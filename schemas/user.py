@@ -49,6 +49,13 @@ class UserInfoResponse(BaseModel):
     created_at: Optional[str]
     updated_at: Optional[str]
 
+class UserUpateRequest(BaseModel):
+    "用户更新请求"
+    username: str = Field(..., min_length=1, max_length=50, description="用户名")
+    nickname: str = Field(..., min_length=1, max_length=50, description="用户昵称")
+    email: Optional[str] = Field(None, description="邮箱")
+    avatar: Optional[str] = Field(None, description='头像URL')
+
 class UserUpdatePasswordRequest(BaseModel):
     "用户修改密码请求"
     old_password: str = Field(..., min_length=6, description='旧密码')
@@ -65,7 +72,6 @@ class RoleCreateRequest(BaseModel):
     description: Optional[str] = Field(None, max_length=500, description="角色描述")
     state: int = Field(1, ge=0, le=1, description="角色状态：1-启用，0-禁用")
     perm_ids: Optional[List[int]] = Field(default=None, description="权限 ID 列表")
-
 
 class RoleUpdateRequest(BaseModel):
     """更新角色请求"""
