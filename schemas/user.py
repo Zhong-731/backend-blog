@@ -1,7 +1,7 @@
 """
 用户数据模型（Pydantic）
 """
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field
 from typing import Optional, List
 from schemas.token import TokenResponse
 
@@ -29,7 +29,7 @@ class UserCreate(BaseModel):
     mobile: str = Field(..., min_length=11, max_length=11, pattern=r'^1[3-9]\d{9}$', description="手机号")
     password: str = Field(..., min_length=6, description="密码")
     username: Optional[str] = Field(None, min_length=3, max_length=50, description="用户名")
-    email: Optional[EmailStr] = Field(None, description="邮箱")
+    email: Optional[str] = Field(None, description="邮箱")
     nickname: Optional[str] = Field(None, min_length=2, max_length=50, description="昵称")
     role_ids: Optional[List[int]] = Field(default=[1], description="角色 ID 列表")
 

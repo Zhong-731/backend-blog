@@ -300,6 +300,50 @@ async def refresh_token(
         )
 
 
+@router.get("/{user_id}", summary="用户详情", response_model=dict)
+async def user_detail_api(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(get_current_user_token)
+):
+    """
+    根据id获取用户详情
+
+    - **user_id**: 用户ID （路径参数）
+
+    """
+    try:
+        user = await user_curd.get_user_by_id(
+            db=db,
+            token=token,
+            user_id=user_id
+        )
+
+        return {
+            "code": 200,
+            "message": "获取用户详情成功",
+            "data": user
+        }
+    except AuthenticationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(e),
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+    
+    except UserNotFoundError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"获取角色详情失败：{str(e)}"
+        )
+
+
 @router.put("/{user_id}/roles", summary="用户分配角色", response_model=dict)
 async def assign_user_roles(
     user_id: int,

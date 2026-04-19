@@ -383,6 +383,53 @@ async def list_users(
     ]
   }
 
+async def get_user_by_id(
+    db: AsyncSession,
+    token: str,
+    user_id: int
+) -> dict:
+    '''
+    获取用户列表（分页）
+
+    Args:
+        db: 数据库会话
+        token: Access Token
+        user_id: int  用户id
+
+    Returns:
+        {
+
+        }
+
+    Raises:
+        AuthenticationError: Token 无效
+    '''
+    token_data = verify_token(token=token, token_type='access')
+    if token_data is None:
+       raise AuthenticationError('Token 无效或已过期')
+    
+    res = await db.execute(select(User).where((User.id == user_id) & (User.del_status == 0)))
+
+    user = res.scalar_one_or_none()
+
+    if user is None:
+       raise UserNotFoundError()
+    
+    return {
+        "id": user.id,
+        "mobile": user.mobile,
+        "username": user.username,
+        "email": user.email,
+        "nickname": user.nickname,
+        "avatar": user.avatar,
+        "is_active": bool(user.is_active),
+        "is_admin": bool(user.is_admin),
+        "role_ids": user.role_ids or [],
+        "last_login": user.last_login.isoformat() if user.last_login else None,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
+        "updated_at": user.updated_at.isoformat() if user.updated_at else None
+    }
+
 async def assign_roles_to_user(
     db: AsyncSession,
     token: str,
